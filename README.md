@@ -1,78 +1,100 @@
-# Building a Virtual Analog Synthesizer in C++: From First Principles to Moog Emulation
+<a id="top"></a>
+
+<div align="center">
+
+# Building a Virtual Analog Synthesizer in C++
+
+### *From First Principles to Moog Emulation*
+
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-3.20%2B-064F8C?style=for-the-badge&logo=cmake&logoColor=white)
+![Audio](https://img.shields.io/badge/Audio_I%2FO-miniaudio.h-f59e0b?style=for-the-badge)
+![Level](https://img.shields.io/badge/Prerequisites-Zero_DSP-22c55e?style=for-the-badge)
+![Chapters](https://img.shields.io/badge/Curriculum-16_Chapters-8b5cf6?style=for-the-badge)
+
+<p>
+  <strong>A complete, beginner-friendly handbook for coding a polyphonic, Moog-style virtual analog synthesizer from scratch.</strong><br>
+  No prior audio programming, DSP theory, or advanced calculus required.
+</p>
+
+[Prerequisites](#prerequisites--target-audience) ·
+[Blueprint](#the-complete-audio-signal-flow) ·
+[Quickstart](#chapter-2-making-sound-immediately-step-by-step-quickstart) ·
+[PolyBLEP](#chapter-4-anti-aliasing--understanding--coding-polyblep) ·
+[Moog Filter](#chapter-8-the-moog-ladder-filter-from-1-pole-to-4-pole) ·
+[Effects](#chapter-12-studio-effects-saturation-delay-chorus) ·
+[Experiments](#chapter-14-practical-sound-design-experiments)
+
+</div>
 
 ---
 
 ## Prerequisites & Target Audience
 
-### Who This Guide Is For
-This guide is written for anyone who knows basic programming and wants to make sound with code. **You do not need any background in audio engineering, digital signal processing (DSP), or advanced calculus.**
+> [!NOTE]
+> **Zero Prior DSP Experience Assumed.** Every mathematical concept and signal-processing formula in this guide is derived from intuitive physical analogies (clock hands, coffee strainers, water buckets, and capacitors) and broken down into small, annotated C++ snippets.
 
-If you can write an `if` statement, a `for` loop, and a basic C++ class, you have all the programming foundation you need. Every piece of code is broken down into small, bite-sized steps and explained line by line.
-
-### Required Knowledge & Tools
-1. **Basic C++ Knowledge**:
-   - Variables (`float`, `int`, `bool`), functions, `class` / `struct`, loops.
-   - Standard containers: `std::vector`, `std::array`.
-   - *No complex templates, no metaprogramming, and no obscure design patterns.*
-2. **High-School Mathematics**:
-   - **Trigonometry**: Knowing what a sine wave looks like and that a full circle is $360^\circ$ or $2\pi$ radians.
-   - **Exponentials**: Knowing that multiplying repeatedly gives powers ($2^3 = 8$), which is how musical octaves work.
-   - *No calculus, differential equations, or Fourier transforms required.*
-3. **Hardware & Environment**:
-   - **macOS**, **Windows**, or **Linux**.
-   - A modern C++20 compiler (GCC 11+, Clang 13+, or MSVC 2019/2022) and CMake (v3.20+).
-   - Headphones or speakers. *(A USB MIDI keyboard is optional — your computer keyboard `A, S, D, F...` works out of the box.)*
+| Requirement | What You Actually Need | What You Can Skip |
+| :--- | :--- | :--- |
+| **C++ Skills** | Variables (`float`, `int`, `bool`), loops, functions, `class` / `struct`, `std::vector`, `std::array`. | Template metaprogramming, complex design patterns, prior audio SDKs. |
+| **Mathematics** | Basic trigonometry ($\sin$, $360^\circ = 2\pi$ radians) and exponents ($2^3 = 8$ for musical octaves). | Calculus, differential equations, Laplace/Fourier transforms. |
+| **Environment** | macOS, Windows, or Linux · C++20 compiler (GCC 11+, Clang 13+, MSVC 2019+) · CMake 3.20+. | Paid DAWs or external MIDI keyboards *(your computer keyboard `A–K` works out of the box)*. |
 
 ---
 
 ## Learning Outcomes
 
-By the end of this guide, you will have built a complete, playable, virtual analog synthesizer from scratch in C++. Specifically, you will understand:
-
-| Domain | What You Will Learn (In Plain English) |
+| Domain | What You Will Build & Understand |
 | :--- | :--- |
-| **Real-Time Audio** | How speakers receive numbers from C++, and how to write glitch-free code under microsecond deadlines. |
-| **Oscillators & Phase** | How to generate sine, saw, square, and triangle waves using a "spinning clock hand" mental model. |
-| **Anti-Aliasing (PolyBLEP)** | Why naive digital waves sound harsh, and how a tiny polynomial curve makes them warm and smooth. |
-| **Noise Generators** | How to create white and pink noise for breath, snare snap, and analog grit. |
-| **Parameter Smoothing & Glide** | How 1-pole slew limiters eliminate knob clicks ("zipper noise") and create smooth pitch glides (portamento). |
-| **Analog Envelopes (ADSR)** | How to shape volume and brightness over time using exponential capacitor curves. |
-| **Moog Ladder Filter** | How to cascade four 1-pole filters with feedback resonance and $\tanh$ saturation to recreate Robert Moog's 1965 circuit. |
-| **Modulation (LFO)** | How slow oscillators animate pitch (vibrato), filter cutoff (sweeps), and pulse width. |
-| **Polyphony** | How to play 8-note chords and steal voices cleanly when you run out. |
-| **Studio Effects** | How circular delay buffers create stereo tape echo, BBD chorus, and warm tube-style saturation. |
+| **Real-Time Audio** | How speakers receive floating-point numbers from C++ and how to meet strict microsecond callback deadlines. |
+| **Oscillators & Phase** | Generating sine, sawtooth, square/pulse, and triangle waves using a normalized phase accumulator. |
+| **Anti-Aliasing (`PolyBLEP`)** | Why naive digital waves produce harsh metallic noise above Nyquist, and how polynomial step smoothing fixes it. |
+| **Noise Generators** | White noise and Paul Kellet's 3-pole pink noise filter for breath, percussion, and analog texture. |
+| **Smoothing & Glide** | Eliminating knob-turning "zipper noise" with thread-safe slew limiters and adding expressive pitch portamento. |
+| **Analog Envelopes (`ADSR`)** | Modeling capacitor charge/discharge curves (`Attack`, `Decay`, `Sustain`, `Release`) in a finite state machine. |
+| **Moog Ladder Filter** | Cascading four 1-pole filters with negative feedback resonance and $\tanh$ saturation to model Robert Moog's 1965 patent. |
+| **Modulation (`LFO`)** | Using sub-audio oscillators to animate pitch (vibrato), filter cutoff (sweeps), and pulse width. |
+| **Polyphony** | Managing an 8-voice polyphonic engine with re-triggering, idle slot lookup, and voice stealing. |
+| **Studio Effects** | Building asymmetric tube waveshaping, tape-damped stereo delay, and quadrature BBD stereo chorus. |
 
 ---
 
-## Table of Contents
-1. [Project Architecture & CMake Explained](#project-architecture--cmake-explained)
-2. [The Complete Audio Signal Flow Blueprint](#the-complete-audio-signal-flow-mental-blueprint)
-3. [Chapter 1: Digital Sound & The 4 Golden Rules of Audio](#chapter-1-digital-sound--the-4-golden-rules-of-audio)
-4. [Chapter 2: Making Sound Immediately (Step-by-Step Quickstart)](#chapter-2-making-sound-immediately-step-by-step-quickstart)
-5. [Chapter 3: Oscillators — The Clock-Face Mental Model](#chapter-3-oscillators--the-clock-face-mental-model)
-6. [Chapter 4: Anti-Aliasing — Understanding & Coding PolyBLEP](#chapter-4-anti-aliasing--understanding--coding-polyblep)
-7. [Chapter 5: Analog Noise Generator (White & Pink)](#chapter-5-analog-noise-generator-white--pink)
-8. [Chapter 6: Parameter Smoothing & Portamento (Killing Clicks & Adding Glide)](#chapter-6-parameter-smoothing--portamento-killing-clicks--adding-glide)
-9. [Chapter 7: Envelopes — Sculpting Volume & Brightness (ADSR)](#chapter-7-envelopes--sculpting-volume--brightness-adsr)
-10. [Chapter 8: The Moog Ladder Filter (From 1-Pole to 4-Pole)](#chapter-8-the-moog-ladder-filter-from-1-pole-to-4-pole)
-11. [Chapter 9: Modulation — LFOs & Routing](#chapter-9-modulation--lfos--routing)
-12. [Chapter 10: Building a Complete Synth Voice](#chapter-10-building-a-complete-synth-voice)
-13. [Chapter 11: Polyphony & Voice Allocation (Playing Chords)](#chapter-11-polyphony--voice-allocation-playing-chords)
-14. [Chapter 12: Studio Effects (Saturation, Delay, Chorus)](#chapter-12-studio-effects-saturation-delay-chorus)
-15. [Chapter 13: Putting It All Together & Pressing Play](#chapter-13-putting-it-all-together--pressing-play)
-16. [Chapter 14: Practical Sound Design Experiments](#chapter-14-practical-sound-design-experiments)
-17. [Chapter 15: The Audio DSP Debugging & Troubleshooting Guide](#chapter-15-the-audio-dsp-debugging--troubleshooting-guide)
-18. [Chapter 16: Roadmap to Production Plugins (JUCE & VST3)](#chapter-16-roadmap-to-production-plugins-juce--vst3)
+## Curriculum Map
+
+<details open>
+<summary><strong>Click to expand / collapse the 16-Chapter Curriculum &amp; File Roadmap</strong></summary>
+
+| Part | Chapter | Module File | Key Concept |
+| :--- | :--- | :--- | :--- |
+| **Setup** | [Project Architecture & CMake](#project-architecture--cmake-explained) | `CMakeLists.txt` | Auto-fetching `miniaudio.h`, `-O3`/`-ffast-math` |
+| **Part I** | [1. Digital Sound & 4 Golden Rules](#chapter-1-digital-sound--the-4-golden-rules-of-audio) | *Concept* | Sample rate, `[-1, +1]`, real-time thread safety |
+| **Part I** | [2. Making Sound Immediately](#chapter-2-making-sound-immediately-step-by-step-quickstart) | `src/minimal_sine.cpp` | `miniaudio.h`, interleaved stereo callback |
+| **Part II** | [3. Oscillators — Clock-Face Model](#chapter-3-oscillators--the-clock-face-mental-model) | *Concept* | Phase accumulation & naive waveforms |
+| **Part II** | [4. Anti-Aliasing (`PolyBLEP`)](#chapter-4-anti-aliasing--understanding--coding-polyblep) | `src/PolyBlepOscillator.hpp` | Nyquist limit & band-limited splines |
+| **Part II** | [5. Analog Noise Generator](#chapter-5-analog-noise-generator-white--pink) | `src/NoiseGenerator.hpp` | White noise & Paul Kellet pink filter |
+| **Part III** | [6. Smoothing & Portamento](#chapter-6-parameter-smoothing--portamento-killing-clicks--adding-glide) | `ParameterSmoother.hpp`, `Portamento.hpp` | `std::atomic`, slew limiting, pitch glide |
+| **Part III** | [7. Envelopes (`ADSR`)](#chapter-7-envelopes--sculpting-volume--brightness-adsr) | `src/ADSREnvelope.hpp` | 5-state machine & exponential curves |
+| **Part III** | [8. The Moog Ladder Filter](#chapter-8-the-moog-ladder-filter-from-1-pole-to-4-pole) | `src/MoogLadderFilter.hpp` | 4 cascaded poles, resonance, $\tanh$ drive |
+| **Part III** | [9. Modulation (`LFO`)](#chapter-9-modulation--lfos--routing) | `src/LFO.hpp` | Sub-audio modulation & vibrato |
+| **Part IV** | [10. Complete Synth Voice](#chapter-10-building-a-complete-synth-voice) | `src/SynthVoice.hpp` | MIDI-to-Hz, `+5` cent detune, octave filter sweep |
+| **Part IV** | [11. Polyphony & Voice Allocation](#chapter-11-polyphony--voice-allocation-playing-chords) | `src/Synthesizer.hpp` | 8-voice chord allocation & voice stealing |
+| **Part IV** | [12. Studio Effects](#chapter-12-studio-effects-saturation-delay-chorus) | `Waveshaper.hpp`, `StereoDelay.hpp`, `Chorus.hpp` | Tube drive, circular buffer, quadrature LFO |
+| **Part IV** | [13. Full System & Pressing Play](#chapter-13-putting-it-all-together--pressing-play) | `Synthesizer.hpp`, `main.cpp` | Mixing headroom & keyboard player |
+| **Part V** | [14. Sound Design Experiments](#chapter-14-practical-sound-design-experiments) | *Lab* | Supersaw, self-oscillating flute, zipper test |
+| **Part V** | [15. DSP Debugging Cheat Sheet](#chapter-15-the-audio-dsp-debugging--troubleshooting-guide) | *Reference* | Silence, NaN blowups, hanging notes, denormals |
+| **Part V** | [16. Production Plugins (JUCE/VST3)](#chapter-16-roadmap-to-production-plugins-juce--vst3) | *Next Steps* | `AudioProcessor`, APVTS, $2\times$ oversampling |
+
+</details>
 
 ---
 
 ## Project Architecture & CMake Explained
 
-As you follow the chapters, you will create one small, focused header file per concept inside a `src/` folder:
+Create a clean folder layout with one focused header file per DSP module inside `src/`:
 
-```
+```text
 MoogSynth/
-├── CMakeLists.txt              <-- Build recipe (auto-downloads miniaudio)
+├── CMakeLists.txt              <-- Build recipe (auto-downloads miniaudio.h)
 └── src/
     ├── main.cpp                <-- Starts audio card & reads keyboard input
     ├── Synthesizer.hpp         <-- Master engine (8 voices + LFO + effects)
@@ -91,7 +113,7 @@ MoogSynth/
 
 ### Understanding `CMakeLists.txt` Piece by Piece
 
-Instead of manually downloading libraries or typing long compiler commands, we use CMake. Here is each piece of `CMakeLists.txt` explained:
+Instead of manually downloading libraries or typing long compiler commands, CMake handles everything in three small blocks:
 
 **1. Language & Compiler Speed Settings:**
 ```cmake
@@ -107,9 +129,9 @@ else()
     add_compile_options(-O3 -ffast-math -march=native)
 endif()
 ```
-- `CMAKE_CXX_STANDARD 20`: Gives us modern features like `std::numbers::pi_v` and `std::clamp`.
-- `-O3` / `/O2`: Turns on full compiler optimization (crucial so your audio math runs in microseconds).
-- `-ffast-math` / `/fp:fast`: Tells the CPU to use fast floating-point math and ignore ultra-tiny "denormal" numbers that stall audio CPUs.
+- `CMAKE_CXX_STANDARD 20`: Enables modern utilities like `std::numbers::pi_v` and `std::clamp`.
+- `-O3` / `/O2`: Turns on full compiler optimization so audio math finishes in microseconds.
+- `-ffast-math` / `/fp:fast`: Uses fast floating-point instructions and flushes tiny denormal numbers that stall audio CPUs.
 
 **2. Auto-Downloading `miniaudio.h`:**
 ```cmake
@@ -121,7 +143,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(miniaudio)
 ```
-- `FetchContent` downloads the single-file `miniaudio.h` audio library automatically the first time you configure the project. `DOWNLOAD_NO_EXTRACT TRUE` tells CMake it is a plain `.h` file, not a `.zip`.
+- `FetchContent` downloads the single-file `miniaudio.h` audio library automatically the first time you configure the project (`DOWNLOAD_NO_EXTRACT TRUE` marks it as a plain header, not an archive).
 
 **3. Building the Executable & Linking OS Audio Drivers:**
 ```cmake
@@ -137,10 +159,9 @@ elseif(UNIX AND NOT APPLE)
     target_link_libraries(MoogSynth PRIVATE dl pthread m)
 endif()
 ```
-- `target_include_directories`: Lets `main.cpp` `#include` both our `src/*.hpp` headers and `miniaudio.h`.
-- On macOS (`APPLE`), audio apps must link Apple's `CoreAudio`, `CoreFoundation`, and `AudioToolbox` frameworks. On Linux (`UNIX`), `dl`, `pthread`, and `m` (math) are needed. Windows links automatically via `miniaudio.h`.
+- On macOS (`APPLE`), audio apps link `CoreAudio`, `CoreFoundation`, and `AudioToolbox`. On Linux (`UNIX`), `dl`, `pthread`, and `m` are required. Windows links automatically via `miniaudio.h`.
 
-To build and run once your files are in place:
+To build and run once your files are created:
 ```bash
 cmake -B build
 cmake --build build --config Release
@@ -149,45 +170,39 @@ cmake --build build --config Release
 
 ---
 
-## The Complete Audio Signal Flow (Mental Blueprint)
+## The Complete Audio Signal Flow
 
-Keep this map in mind as you read. Every single audio sample travels from top to bottom:
+Keep this blueprint in mind as you build each module—every audio sample travels through these stages in order:
 
+```mermaid
+flowchart TD
+    Key["Key Press / MIDI Note"] --> Port["Portamento (Pitch Glide)"]
+    Port -->|"Frequency (Hz)"| Osc1["Osc 1 (PolyBLEP Saw)"]
+    Port -->|"Freq + 5 Cents"| Osc2["Osc 2 (PolyBLEP Square)"]
+    LFO["LFO (Sub-Audio Sine)"] -->|"Vibrato"| Osc1
+    LFO -->|"Vibrato"| Osc2
+
+    Osc1 --> Mix["Voice Mixer"]
+    Osc2 --> Mix
+    Noise["Pink Noise Generator"] --> Mix
+
+    Mix --> Filter["4-Pole Moog Ladder Filter"]
+    FEnv["Filter ADSR Envelope"] -->|"Octave Sweep"| Filter
+
+    Filter --> VCA["Amp VCA (Volume)"]
+    AEnv["Amp ADSR Envelope"] -->|"Amplitude Shape"| VCA
+
+    VCA -->|"Sum 8 Voices"| Drive["Waveshaper (Tube Drive)"]
+    Drive --> Chorus["Analog Stereo Chorus"]
+    Chorus --> Delay["Stereo Tape Delay"]
+    Delay --> Out["Speakers (Left & Right)"]
 ```
-[ Key Press ] 
-      |
-      +---> Portamento (Glide) ---> Frequency (Hz) 
-                                         |
-     +-----------------------------------+-----------------------------------+
-     |                                                                       |
-[ Osc 1 (Saw) ]                                                      [ Osc 2 (Detuned) ]
-     |                                                                       |
-     +-------------------------------+---------------------------------------+
-                                     |
-                             [ Pink Noise Gen ]
-                                     |
-                                 [ Mixer ]
-                                     |
-                                     v
-                        [ 4-Pole Moog Ladder Filter ] <--- [ Filter ADSR Envelope ]
-                                     |               <--- [ LFO Cutoff Mod ]
-                                     v
-                          [ Amp VCA (Volume) ]        <--- [ Amp ADSR Envelope ]
-                                     |
-                                     v
-                         [ Waveshaper (Warm Drive) ]
-                                     |
-                                     v
-                          [ Analog Stereo Chorus ]
-                                     |
-                                     v
-                          [ Stereo Tape Delay ]
-                                     |
-                                     v
-                        [ Speaker Output (L & R) ]
-```
+
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
 
 ---
+
+# Part I: Foundations & First Sound
 
 ## Chapter 1: Digital Sound & The 4 Golden Rules of Audio
 
@@ -199,7 +214,7 @@ In the real world, sound is air pressure pushing and pulling on your eardrum. In
 - `0.0` leaves the speaker cone **at rest** (silence).
 - Numbers beyond `[-1.0, +1.0]` hit the digital ceiling and get **clipped** flat, causing ugly crackling distortion.
 
-```
+```text
 Real World:     Air Pressure Wave ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Computer:       [ +0.1, +0.5, +0.9, +0.7, +0.2, -0.4, -0.9, -0.5 ]
 Speaker Cone:    Rest   Out    MAX    Out    Rest   In     MAX    In
@@ -207,24 +222,23 @@ Speaker Cone:    Rest   Out    MAX    Out    Rest   In     MAX    In
 
 Your **Sample Rate ($f_s$)** is how many of these numbers we generate every second—typically **$48,000\text{ Hz}$** (48,000 numbers per second, per speaker).
 
----
-
 ### 1.2 The Audio Callback & The 4 Golden Rules
-Your sound card does not ask for 1 sample at a time. Instead, it wakes up a special high-priority function (the **Audio Callback**) every few milliseconds and asks for a **buffer** (e.g., $256$ samples at once).
+Your sound card does not ask for 1 sample at a time. Instead, it wakes up a high-priority function (the **Audio Callback**) every few milliseconds and asks for a **buffer** (e.g., $256$ samples at once).
 
 At $48,000\text{ Hz}$, $256$ samples last only:
+
 $$\frac{256}{48000} \approx 5.33\text{ milliseconds}$$
 
 If your audio callback takes $5.34\text{ ms}$, the speaker runs out of numbers before the next batch arrives (**buffer underrun**), creating an audible pop.
 
 > [!CAUTION]
-> #### The 4 Golden Rules of the Audio Callback Thread
+> **The 4 Golden Rules of the Audio Callback Thread**
 > 1. **Never allocate memory**: No `new`, `malloc`, or `std::vector::push_back`. Pre-allocate all memory in `init()` before audio starts.
 > 2. **Never use locks or mutexes**: If the UI thread holds a `std::mutex`, the audio thread waits and glitches. Use `std::atomic` instead.
 > 3. **Never do Console or File I/O**: No `std::cout`, `printf`, or disk reads/writes inside the callback.
 > 4. **Never sleep**: Never call `sleep_for()` or wait on condition variables.
 
-*(Notice also why many DSP methods in this guide are marked `noexcept`: it guarantees no C++ exceptions are thrown on the real-time thread and helps the compiler optimize aggressively.)*
+*(Notice also why DSP methods in this guide are marked `noexcept`: it guarantees no C++ exceptions are thrown on the real-time thread and helps the compiler optimize aggressively.)*
 
 ---
 
@@ -239,26 +253,22 @@ Every operating system handles audio hardware differently:
 
 Writing raw platform code for all three takes thousands of lines. **[miniaudio](https://miniaud.io/)** solves this in one stroke: it is a free, public-domain, **single-header C/C++ audio library** (`miniaudio.h`) with zero external dependencies. It acts as a universal translator between your C++ synthesizer math and your computer's sound card.
 
-#### Why Do We Write `#define MINIAUDIO_IMPLEMENTATION`?
-Because `miniaudio.h` packs the entire library into **one file**, it splits itself into two modes:
-1. **Header mode (default)**: Writing `#include "miniaudio.h"` only gives the compiler function names and structs (like a table of contents).
-2. **Implementation mode**: Writing `#define MINIAUDIO_IMPLEMENTATION` right above `#include "miniaudio.h"` tells the compiler: *"Actually compile the full library code right here!"*
+> [!IMPORTANT]
+> **Why Do We Write `#define MINIAUDIO_IMPLEMENTATION`?**
+> Because `miniaudio.h` packs the entire library into **one file**, it splits itself into two modes:
+> 1. **Header mode (default)**: Writing `#include "miniaudio.h"` only gives the compiler declarations (like a table of contents).
+> 2. **Implementation mode**: Writing `#define MINIAUDIO_IMPLEMENTATION` right above `#include "miniaudio.h"` tells the compiler to actually compile the library code right there.
+>
+> Put `#define MINIAUDIO_IMPLEMENTATION` in **exactly one `.cpp` file** (`minimal_sine.cpp` here, or `main.cpp` in the full project). Putting it in multiple `.cpp` files causes duplicate-symbol linker errors; forgetting it everywhere causes undefined-symbol errors.
 
-You must put `#define MINIAUDIO_IMPLEMENTATION` in **exactly one `.cpp` file** (`minimal_sine.cpp` here, or `main.cpp` in the full project). Putting it in multiple files causes duplicate-symbol linker errors; forgetting it everywhere causes undefined-symbol linker errors.
-
-```cpp
-#define MINIAUDIO_IMPLEMENTATION
-#include "miniaudio.h"
-```
-
-Before building the full synthesizer, let's build a minimal program (`src/minimal_sine.cpp`) in **3 small pieces** so you hear a $440\text{ Hz}$ sine tone right away.
+Let's build a minimal quickstart program (`src/minimal_sine.cpp`) in **3 small pieces** so you hear a $440\text{ Hz}$ sine tone right away.
 
 ### Step 2.1: Define the Shared State
 The audio callback runs in the background, so we pack whatever variables it needs into a simple struct:
 
 ```cpp
 struct AudioState {
-    float phase = 0.0f;      // Where we are in the wave cycle (0.0 to 1.0)
+    float phase = 0.0f;       // Where we are in the wave cycle (0.0 to 1.0)
     float frequency = 440.0f; // 440 Hz = Musical note A4
 };
 ```
@@ -287,10 +297,10 @@ void audioCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uin
 
 **Line-by-Line Walkthrough:**
 - `pDevice->pUserData`: `miniaudio` passes us a `void*` pointer to our `AudioState` struct. `static_cast` converts it back to a usable `AudioState*`.
-- `pOutput`: Raw pointer to the audio driver's empty output array. We cast it to `float*` because we will configure `miniaudio` for 32-bit floats (`ma_format_f32`).
+- `pOutput`: Raw pointer to the audio driver's empty output array. We cast it to `float*` because we configure `miniaudio` for 32-bit floats (`ma_format_f32`).
 - `phaseStep`: At `48000` Hz, playing `440` cycles per second means advancing `440 / 48000 = 0.009166` of a cycle per sample.
-- `if (state->phase >= 1.0f) state->phase -= 1.0f;`: Keeps `phase` looping cleanly from `0.0` to `1.0`. (Subtracting `1.0f` instead of resetting to `0.0f` preserves any fractional remainder so the pitch stays exact!)
-- `*outBuffer++ = sample * 0.15f;` (twice!): Stereo audio is **interleaved** in memory: `[L0, R0, L1, R1, L2, R2, ...]`. `*outBuffer++` writes a sample at the current slot and advances the pointer to the next slot. Multiplying by `0.15f` keeps the volume comfortable for your ears.
+- `if (state->phase >= 1.0f) state->phase -= 1.0f;`: Keeps `phase` looping cleanly from `0.0` to `1.0`. Subtracting `1.0f` instead of resetting to `0.0f` preserves any fractional remainder so the pitch stays exact.
+- `*outBuffer++ = sample * 0.15f;` (twice): Stereo audio is **interleaved** in memory: `[L0, R0, L1, R1, L2, R2, ...]`. `*outBuffer++` writes a sample at the current slot and advances the pointer to the next slot. Multiplying by `0.15f` keeps the volume comfortable.
 
 ### Step 2.3: Open the Audio Device in `main()`
 ```cpp
@@ -321,7 +331,7 @@ int main() {
 - `ma_device_start`: Launches the background audio thread, which begins calling `audioCallback` automatically until `ma_device_uninit` shuts it down and frees hardware resources.
 
 <details>
-<summary>Complete File: <code>src/minimal_sine.cpp</code> (Copy & Run)</summary>
+<summary>Complete File: <code>src/minimal_sine.cpp</code> (Copy &amp; Run)</summary>
 
 ```cpp
 #define MINIAUDIO_IMPLEMENTATION
@@ -375,9 +385,14 @@ int main() {
     return 0;
 }
 ```
+
 </details>
 
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
+
 ---
+
+# Part II: Oscillators & Noise
 
 ## Chapter 3: Oscillators — The Clock-Face Mental Model
 
@@ -390,6 +405,7 @@ Think of an oscillator as a **clock hand** spinning around a dial:
 - **Back to 12 o'clock** = `1.0` $\rightarrow$ wrap back to `0.0`!
 
 Every sample tick, the clock hand steps forward by **Phase Increment**:
+
 $$\Delta\phi = \frac{\text{frequency}}{\text{sampleRate}}$$
 
 ### 3.2 Generating the 4 Classic Waveforms
@@ -425,7 +441,7 @@ switch (waveform) {
 3. **Square / Pulse (`(phase < pulseWidth) ? 1.0f : -1.0f`)**: Stays high (`+1.0`) while `phase < pulseWidth`, then snaps low (`-1.0`). When `pulseWidth = 0.5f`, it's a symmetric 50/50 square wave (hollow, woody, clarinet-like). Changing `pulseWidth` to `0.15f` makes it thin and nasal.
 4. **Triangle (`2.0f * std::abs(2.0f * phase - 1.0f) - 1.0f`)**: Takes a sawtooth (`-1` to `+1`), folds the negative half upward with `std::abs()` to form a V-shape (`1 -> 0 -> 1`), then rescales it back to `[-1, +1]`. Soft and mellow.
 
-```
+```text
 Sawtooth:      /|  /|  /|          Square:   +---+   +---+
               / | / | / |                    |   |   |   |
              /  |/  |/  |                    +   +---+   +---+
@@ -437,10 +453,13 @@ Sawtooth:      /|  /|  /|          Square:   +---+   +---+
 
 ### 4.1 The Aliasing Trap (Why Naive Sawtooths Sound Harsh)
 The **Nyquist-Shannon Theorem** states that a digital system can only represent frequencies up to **half the sample rate**:
+
 $$f_{\text{Nyquist}} = \frac{48000}{2} = 24,000\text{ Hz}$$
 
 Our naive sawtooth wave in Chapter 3 jumps *instantaneously* from `+1.0` to `-1.0` in zero time. Mathematically, a vertical cliff contains **infinite harmonics**. When a high note generates a harmonic at $26,000\text{ Hz}$, the system cannot hold it. Instead, it **reflects backward off the $24\text{ kHz}$ ceiling** into the audible range:
+
 $$f_{\text{aliased}} = 48,000 - 26,000 = 22,000\text{ Hz}$$
+
 These reflected harmonics are out-of-tune with the note and create harsh, metallic digital grit.
 
 ### 4.2 How PolyBLEP Fixes the Cliff (With a Worked Example!)
@@ -464,16 +483,14 @@ float polyBlep(float t) const noexcept {
 }
 ```
 
-**Let's plug in real numbers to see it work!**
+**Let's plug in real numbers to see it work:**
 Suppose `dt = 0.02` (one sample steps the phase by `0.02`), and we are making a **Sawtooth**:
 - Suppose `phase = 0.50` (middle of the wave). Neither `t < 0.02` nor `t > 0.98` is true, so `polyBlep` returns `0.0`. Zero CPU wasted!
-- Suppose `phase = 0.99` (1/2 sample *before* the cliff!). Case B triggers:
-  `t = (0.99 - 1.0) / 0.02 = -0.5`.
-  `t*t + t + t + 1.0 = 0.25 - 0.5 - 0.5 + 1.0 = +0.25`.
-  When our sawtooth subtracts `0.25` from `2*0.99 - 1 = +0.98`, it gets `+0.73`—starting to bend down early instead of hitting a sharp wall!
-- Suppose `phase = 0.01` (1/2 sample *after* the cliff!). Case A triggers:
-  `t = 0.01 / 0.02 = 0.5`.
-  `t + t - t*t - 1.0 = 0.5 + 0.5 - 0.25 - 1.0 = -0.25`.
+- Suppose `phase = 0.99` (1/2 sample *before* the cliff): Case B triggers:
+  `t = (0.99 - 1.0) / 0.02 = -0.5` $\rightarrow$ `t*t + t + t + 1.0 = +0.25`.
+  Subtracting `0.25` from `2*0.99 - 1 = +0.98` gives `+0.73`—starting to bend down early instead of hitting a sharp wall!
+- Suppose `phase = 0.01` (1/2 sample *after* the cliff): Case A triggers:
+  `t = 0.01 / 0.02 = 0.5` $\rightarrow$ `t + t - t*t - 1.0 = -0.25`.
   Subtracting `-0.25` from `2*0.01 - 1 = -0.98` gives `-0.73`—softly landing after the drop!
 
 ### 4.3 Applying PolyBLEP to Sawtooth, Square, and Triangle
@@ -494,10 +511,10 @@ case Waveform::Square:
 
 **Why `std::fmod(phase + (1.0f - pulseWidth), 1.0f)`?**
 - A square wave has *two* cliffs per cycle: it jumps **up** (`+`) at `phase = 0.0`, and jumps **down** (`-`) at `phase = pulseWidth`.
-- Since `polyBlep(x)` only knows how to detect cliffs near `0.0 / 1.0`, shifting `phase` forward by `(1.0f - pulseWidth)` and wrapping with `std::fmod(..., 1.0f)` puts the falling edge right at `1.0 / 0.0`! When `phase == pulseWidth`, `pulseWidth + (1.0 - pulseWidth) = 1.0`, so `polyBlep` smoothly fixes the second cliff too.
+- Since `polyBlep(x)` only detects cliffs near `0.0 / 1.0`, shifting `phase` forward by `(1.0f - pulseWidth)` and wrapping with `std::fmod(..., 1.0f)` puts the falling edge right at `1.0 / 0.0`.
 
 **What about the Triangle Wave?**
-A triangle wave has no vertical jumps, only sharp corners—which still create mild aliasing. By feeding our clean band-limited Square wave (or Sawtooth) into a **leaky integrator** (a simple running accumulator that slightly forgets old values), the flat square slopes turn into a smooth, anti-aliased Triangle:
+A triangle wave has no vertical jumps, only sharp corners—which still create mild aliasing. By feeding our clean band-limited Square wave into a **leaky integrator** (a simple running accumulator that slightly forgets old values), the flat square slopes turn into a smooth, anti-aliased Triangle:
 
 ```cpp
 case Waveform::Triangle: {
@@ -602,6 +619,7 @@ private:
     Waveform waveform = Waveform::Sawtooth;
 };
 ```
+
 </details>
 
 ---
@@ -626,9 +644,7 @@ float processWhite() noexcept {
 - **Why member variables?** Constructing a generator inside `process()` 48,000 times a second wastes CPU and repeats the same seed.
 
 ### 5.2 Pink Noise (Paul Kellet's 3-Pole Filter)
-White noise can sound overly sharp. **Pink Noise** drops by $-3\text{ dB}$ per octave, giving more weight to bass and midrange frequencies (like ocean waves or rainfall).
-
-To turn white noise into pink noise without complex math, Paul Kellet discovered you can blend 7 tiny weighted running averages (`b0` through `b6`), each tracking a different speed of change:
+White noise can sound overly sharp. **Pink Noise** drops by $-3\text{ dB}$ per octave, giving more weight to bass and midrange frequencies (like ocean waves or rainfall). Paul Kellet discovered you can turn white noise into pink noise by blending 7 tiny weighted running averages (`b0` through `b6`), each tracking a different speed of change:
 
 ```cpp
 float processPink() noexcept {
@@ -644,7 +660,7 @@ float processPink() noexcept {
     return pink * 0.11f; // Scale down so peaks stay within [-1.0, +1.0]
 }
 ```
-Notice how `0.99886f` keeps `99.886%` of the previous value (reacting very slowly to emphasize low bass), while `b4` (`0.55f`) reacts much faster. Summing them balances the spectrum into warm pink noise!
+Notice how `0.99886f` keeps `99.886%` of the previous value (reacting very slowly to emphasize low bass), while `b4` (`0.55f`) reacts much faster. Summing them balances the spectrum into warm pink noise.
 
 <details>
 <summary>Complete File: <code>src/NoiseGenerator.hpp</code></summary>
@@ -679,18 +695,24 @@ private:
     float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f, b4 = 0.0f, b5 = 0.0f, b6 = 0.0f;
 };
 ```
+
 </details>
 
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
+
 ---
+
+# Part III: Dynamics, Glide & The Moog Filter
 
 ## Chapter 6: Parameter Smoothing & Portamento (Killing Clicks & Adding Glide)
 
 ### 6.1 The Most Important Equation in DSP: Exponential Moving Average
-Before writing smoothers, envelopes, or filters, understand **this single line of code**—because you will reuse it in Chapters 6, 7, 8, and 12!
 
-$$\text{current} = \text{current} + \lambda \cdot (\text{target} - \text{current})$$
+> [!IMPORTANT]
+> **One Equation Rules Them All:** You will reuse this exact line across parameter smoothers (Chapter 6), ADSR envelopes (Chapter 7), Moog filters (Chapter 8), and tape delay damping (Chapter 12):
+> $$\text{current} = \text{current} + \lambda \cdot (\text{target} - \text{current})$$
 
-What does it do? On every audio sample, `current` moves a fixed fraction $\lambda$ of the remaining distance toward `target`.
+On every audio sample, `current` moves a fixed fraction $\lambda$ of the remaining distance toward `target`.
 
 **Let's trace it by hand** with `current = 0`, `target = 100`, and $\lambda = 0.5$ (move 50% closer each step):
 - **Sample 1**: `0 + 0.5 * (100 - 0)` = **`50.0`**
@@ -698,12 +720,10 @@ What does it do? On every audio sample, `current` moves a fixed fraction $\lambd
 - **Sample 3**: `75 + 0.5 * (100 - 75)` = **`87.5`**
 - **Sample 4**: `87.5 + 0.5 * (100 - 87.5)` = **`93.75`**
 
-It starts fast and lands gently on the target with **zero sharp steps**!
+It starts fast and lands gently on the target with **zero sharp steps**.
 
 ### 6.2 `ParameterSmoother`: Stopping "Zipper Noise"
-When you move a knob from `400 Hz` to `3200 Hz`, the UI sends updates intermittently. Jumping instantly between two samples creates a staircase wave that clicks loudly (**zipper noise**).
-
-Using our exponential formula, we glide smoothly over `20 ms`:
+When you move a knob from `400 Hz` to `3200 Hz`, the UI sends updates intermittently. Jumping instantly between two samples creates a staircase wave that clicks loudly (**zipper noise**). Using our exponential formula, we glide smoothly over `20 ms`:
 
 ```cpp
 // Calculating the step fraction lambda from a desired time in milliseconds:
@@ -724,11 +744,11 @@ float process() noexcept {
     return currentValue;
 }
 ```
-- **Why `std::atomic<float>` for `targetValue`?** Because `main()` (or a GUI thread) calls `setTarget()` while the background audio thread calls `process()` simultaneously. Using `std::atomic<float>` guarantees the two threads never tear or corrupt the float in memory—and unlike a `std::mutex`, it never locks!
-- **Why `1 - exp(-1 / samples)`?** That exact math turns a time in seconds (`timeMs * 0.001f * sampleRate` samples) into the exact percentage $\lambda$ needed so that `currentValue` smoothly covers ~63% in `timeMs` and ~99% in `5 * timeMs`.
+- **Why `std::atomic<float>` for `targetValue`?** Because `main()` (or a GUI thread) calls `setTarget()` while the background audio thread calls `process()` simultaneously. `std::atomic<float>` guarantees the two threads never corrupt the float in memory—and unlike a `std::mutex`, it never locks.
+- **Why `1 - exp(-1 / samples)`?** It converts a time in seconds (`timeMs * 0.001f * sampleRate` samples) into the exact percentage $\lambda$ needed so `currentValue` covers ~63% in `timeMs` and ~99% in `5 * timeMs`.
 
 ### 6.3 `Portamento`: Musical Pitch Glide
-Portamento uses the **exact same formula** to slide note pitch from the old frequency to the new frequency! There is just one subtle trick:
+Portamento uses the **exact same formula** to slide note pitch from the old frequency to the new frequency. There is just one subtle trick:
 
 ```cpp
 void setTarget(float targetFreqHz, bool snapImmediately = false) noexcept {
@@ -737,7 +757,7 @@ void setTarget(float targetFreqHz, bool snapImmediately = false) noexcept {
 }
 ```
 **Why `snapImmediately`?**
-Imagine you turn on the synth (default `currentFreq = 440 Hz`), and the very first key you press is a low bass note `C2` (`65.4 Hz`). If you don't snap immediately when the voice was previously idle, your very first note will awkwardly slide down from `440 Hz` to `65 Hz`! Snapping on the first note—and gliding only when transitioning from an active note—feels musical.
+Imagine you turn on the synth (default `currentFreq = 440 Hz`), and the very first key you press is a low bass note `C2` (`65.4 Hz`). Without snapping when the voice was idle, your very first note would awkwardly slide down from `440 Hz` to `65 Hz`. Snapping on the first note—and gliding only when transitioning from an active note—feels musical.
 
 <details>
 <summary>Complete Files: <code>src/ParameterSmoother.hpp</code> &amp; <code>src/Portamento.hpp</code></summary>
@@ -820,15 +840,28 @@ private:
     float targetFreq = 440.0f;
 };
 ```
+
 </details>
 
 ---
 
 ## Chapter 7: Envelopes — Sculpting Volume & Brightness (ADSR)
 
-An oscillator left running drones forever. To make notes start, swell, hold, and fade out, we use an **ADSR Envelope Generator**—a 5-state machine that outputs a multiplier from `0.0` (silence) to `1.0` (full volume).
+An oscillator left running drones forever. To make notes start, swell, hold, and fade out, we use an **ADSR Envelope Generator**—a 5-state machine outputting a multiplier from `0.0` (silence) to `1.0` (full volume):
 
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Attack : noteOn()
+    Attack --> Decay : "currentLevel >= 1.0"
+    Decay --> Sustain : "near sustainLevel"
+    Sustain --> Release : noteOff()
+    Attack --> Release : noteOff()
+    Decay --> Release : noteOff()
+    Release --> Idle : "currentLevel <= 0.0001"
 ```
+
+```text
 Volume Level
    1.0 |      /\ (Attack Peak)
        |     /  \
@@ -851,7 +884,7 @@ attackCoef  = 1.0f - std::exp(-5.0f / (attackTime * sampleRate));
 decayCoef   = 1.0f - std::exp(-5.0f / (decayTime * sampleRate));
 releaseCoef = 1.0f - std::exp(-5.0f / (releaseTime * sampleRate));
 ```
-**Why `-5.0f`?** In mathematics, $e^{-5} \approx 0.0067$. That means using `-5.0f` guarantees the exponential curve finishes **99.3% of its journey** in exact `attackTime` / `decayTime` / `releaseTime` seconds!
+**Why `-5.0f`?** Mathematically, $e^{-5} \approx 0.0067$. Using `-5.0f` guarantees the exponential curve finishes **99.3% of its journey** in exact `attackTime` / `decayTime` / `releaseTime` seconds.
 
 ### Step 7.2: The Attack Stage (Why We Aim at `1.5f`!)
 ```cpp
@@ -864,7 +897,7 @@ case State::Attack:
     break;
 ```
 **Why aim at `1.5f` instead of `1.0f`?**
-Remember our numerical trace from Chapter 6: an exponential curve slows down dramatically as it gets close to its target—technically never quite touching it! If we aimed at `1.0f`, `currentLevel` would crawl infinitely slow at `0.99`. By aiming at an invisible ceiling of `1.5f` and switching to `Decay` the instant we cross `1.0f`, the attack stays crisp, fast, and punchy—just like a real analog capacitor.
+Remember from Chapter 6: an exponential curve slows down dramatically as it nears its target—technically never quite touching it! If we aimed at `1.0f`, `currentLevel` would crawl infinitely slow at `0.99`. Aiming at an invisible ceiling of `1.5f` and switching to `Decay` at `1.0f` keeps the attack crisp and punchy—just like a real analog capacitor.
 
 ### Step 7.3: Decay, Sustain, and Release
 ```cpp
@@ -888,7 +921,7 @@ case State::Release:
     }
     break;
 ```
-- **Why `< 0.001f` and `<= 0.0001f`?** Because exponential math approaches `sustainLevel` or `0.0f` asymptotically without ever hitting it cleanly. Once it gets within `-80 dB` (`0.0001f`), our ears hear pure silence, so we snap it to `0.0f` and switch to `State::Idle` (which tells the voice allocator this voice is free to play a new note!).
+- **Why `< 0.001f` and `<= 0.0001f`?** Because exponential math approaches `sustainLevel` or `0.0f` asymptotically without ever hitting it cleanly. Once it drops below `-80 dB` (`0.0001f`), our ears hear pure silence, so we snap it to `0.0f` and switch to `State::Idle` (freeing the voice for new notes!).
 
 <details>
 <summary>Complete File: <code>src/ADSREnvelope.hpp</code></summary>
@@ -980,6 +1013,7 @@ private:
     State state = State::Idle;
 };
 ```
+
 </details>
 
 ---
@@ -989,34 +1023,36 @@ private:
 An unfiltered sawtooth wave sounds harsh and buzzy. A **Lowpass Filter** lets low frequencies pass untouched while smoothing out rapid high-frequency wiggles above the **Cutoff Frequency ($f_c$)**.
 
 ### Step 8.1: Build a 1-Pole Filter in 1 Line of Code
-Surprise: you already learned how to write a 1-pole lowpass filter in Chapter 6!
+You already learned how to write a 1-pole lowpass filter in Chapter 6:
 ```cpp
 state += g * (input - state);
 ```
-Think about why this removes high frequencies:
+Why does this remove high frequencies?
 - A **low-frequency** bass wave moves slowly, so `state` easily keeps up with `input` (`output ≈ input`).
-- A **high-frequency** buzz jumps up and down too fast for `state` to chase it, so it gets averaged away!
+- A **high-frequency** buzz jumps up and down too fast for `state` to chase it, so it gets averaged away.
 
-How do we tune `g` to an exact frequency in Hertz (`cutoffHz`)?
+To tune `g` to an exact frequency in Hertz (`cutoffHz`), clamped safely below Nyquist (`sampleRate * 0.45f`):
 ```cpp
 float fc = cutoffHz / sampleRate;
 g = 1.0f - std::exp(-2.0f * std::numbers::pi_v<float> * fc);
 ```
-Notice `cutoffHz` is clamped between `20.0f` and `sampleRate * 0.45f` so it never hits the Nyquist ceiling where IIR filters go unstable.
 
 ### Step 8.2: Stack 4 Poles Like Robert Moog (1965)
-One stage attenuates highs gently ($-6\text{ dB/octave}$). To get the deep, creamy, steep Moog slope ($-24\text{ dB/octave}$), Dr. Robert Moog stacked **four** stages in series, and fed the 4th stage's output **backwards** into the input (`u = driven - feedback`):
+One stage attenuates highs gently ($-6\text{ dB/octave}$). To get the deep, creamy, steep Moog slope ($-24\text{ dB/octave}$), Dr. Robert Moog stacked **four** stages in series and fed the 4th stage's output **backwards** into the input:
 
-```
-           +---------------------------------------------+
-           |                                             |
-Input --->(+)--->[ Stage 1 ]->[ Stage 2 ]->[ Stage 3 ]->[ Stage 4 ]---> Output
-           ^                                                |
-           +--------------< (Resonance * 4.0) <-------------+
+```mermaid
+flowchart LR
+    In["Input (Drive tanh)"] --> Sum(("+ / -"))
+    Sum --> S1["Stage 1 (-6 dB)"]
+    S1 --> S2["Stage 2 (-12 dB)"]
+    S2 --> S3["Stage 3 (-18 dB)"]
+    S3 --> S4["Stage 4 (-24 dB)"]
+    S4 --> Out["Filtered Output"]
+    S4 -->|"Feedback * 4.0 * Resonance"| Sum
 ```
 
 ### Step 8.3: Adding $\tanh$ Transistor Warmth
-In a real Moog circuit, bipolar transistors saturate gently when pushed loud—modeled by `std::tanh(x)`. Look at the `process()` function broken down:
+In a real Moog circuit, bipolar transistors saturate gently when pushed loud—modeled by `std::tanh(x)`:
 
 ```cpp
 // 1. Overdrive the input signal softly through a transistor curve:
@@ -1026,7 +1062,7 @@ float driven = std::tanh(in * drive);
 float feedback = 4.0f * resMultiplier * stage[3];
 float u = driven - feedback;
 ```
-**Why `4.0f`?** Mathematically, in a 4-stage cascaded loop, the signal loses phase and gain across the four stages such that a feedback gain of exactly `4.0` reaches **self-oscillation**—the filter begins singing a pure sine wave at `cutoffHz` all on its own! We cap `resMultiplier = resonance * 0.99f` so `4.0 * 0.99 = 3.96`—right on the thrilling edge of self-oscillation without ever exploding to infinity.
+**Why `4.0f`?** In a 4-stage cascaded loop, a feedback gain of `4.0` reaches **self-oscillation**—the filter begins singing a pure sine wave at `cutoffHz` all on its own! Capping `resMultiplier = resonance * 0.99f` keeps `4.0 * 0.99 = 3.96` right on the edge of self-oscillation without ever exploding to infinity.
 
 Now we pass `u` through the 4 stages, wrapping each stage in `std::tanh()` so high resonance stays warm, round, and musical:
 ```cpp
@@ -1043,7 +1079,7 @@ stage[3] += g * (stageTanh[2] - std::tanh(stage[3]));
 
 return stage[3];
 ```
-- **Why store `stageTanh[0..2]`?** Each stage's saturated output (`std::tanh(stage[i])`) is needed twice per sample (once to leak out of its own stage, and once to feed into the next stage). Caching it in `stageTanh[i]` avoids computing `std::tanh` twice!
+- **Why cache `stageTanh[0..2]`?** Each stage's saturated output (`std::tanh(stage[i])`) is needed twice per sample (once for its own stage leak and once to feed the next stage). Caching avoids computing `std::tanh` twice.
 
 <details>
 <summary>Complete File: <code>src/MoogLadderFilter.hpp</code></summary>
@@ -1117,13 +1153,14 @@ private:
     float stageTanh[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 ```
+
 </details>
 
 ---
 
 ## Chapter 9: Modulation — LFOs & Routing
 
-An **LFO (Low Frequency Oscillator)** works exactly like our sine wave from Chapter 2, except it spins very slowly ($0.1\text{ Hz}$ to $15\text{ Hz}$—too slow to hear as a pitch). Instead of sending it to the speakers, we use its `-1.0` to `+1.0` output to wiggle knobs automatically:
+An **LFO (Low Frequency Oscillator)** works just like our sine wave from Chapter 2, except it spins slowly ($0.1\text{ Hz}$ to $15\text{ Hz}$—too slow to hear as a pitch). Instead of sending it to speakers, we use its `-1.0` to `+1.0` output to wiggle knobs automatically:
 - Wiggling **Pitch** $\rightarrow$ **Vibrato**
 - Wiggling **Filter Cutoff** $\rightarrow$ **Wah-wah / Wobble**
 - Wiggling **Pulse Width** $\rightarrow$ **PWM (thick 80s chorus pad)**
@@ -1157,11 +1194,15 @@ private:
 };
 ```
 
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
+
 ---
+
+# Part IV: Polyphony, Effects & Engine
 
 ## Chapter 10: Building a Complete Synth Voice
 
-A `SynthVoice` represents **one playable note**. It wires together 2 oscillators, pink noise, portamento, 1 Moog filter, and 2 ADSR envelopes. Let's inspect its two main methods in detail.
+A `SynthVoice` represents **one playable note**, wiring together 2 oscillators, pink noise, portamento, 1 Moog filter, and 2 ADSR envelopes.
 
 ### Step 10.1: `noteOn()` — Turning a MIDI Number Into Pitch (Hz)
 ```cpp
@@ -1177,11 +1218,9 @@ void noteOn(int midiNote, float velocity) {
     filterEnv.noteOn();
 }
 ```
-**Line-by-Line Walkthrough:**
-- **MIDI-to-Hz Formula**: In MIDI, every integer is one piano key (semitone). Middle A (`A4`) is note **`69`** at **`440 Hz`**, and Middle C (`C4`) is **`60`**. Since there are 12 semitones per octave, and going up 1 octave doubles the frequency ($\times 2$), going up $(N - 69)$ semitones multiplies `440.0f` by $2^{(N - 69) / 12}$.
-  - Check: `midiNote = 81` (A5) $\rightarrow$ `440 * 2^(12/12) = 880 Hz`.
-  - Check: `midiNote = 57` (A3) $\rightarrow$ `440 * 2^(-12/12) = 220 Hz`.
-- `bool wasIdle = !isActive()`: Calls our Chapter 6 `snapImmediately` guard so a fresh note starts right on pitch, while stealing/re-triggering an active voice glides smoothly!
+- **MIDI-to-Hz Formula**: In MIDI, every integer is one piano key (semitone). Middle A (`A4`) is note **`69`** at **`440 Hz`**, and Middle C (`C4`) is **`60`**. Since there are 12 semitones per octave and every octave doubles frequency ($\times 2$), note `N` has frequency $440 \cdot 2^{(N - 69)/12}$.
+  - Check: `81` (A5) $\rightarrow$ `440 * 2^(12/12) = 880 Hz` · `57` (A3) $\rightarrow$ `440 * 2^(-12/12) = 220 Hz`.
+- `bool wasIdle = !isActive()`: Triggers our Chapter 6 `snapImmediately` guard so a fresh note starts right on pitch, while re-triggering an active voice glides smoothly.
 
 ### Step 10.2: `process()` — Computing One Sample of the Voice
 ```cpp
@@ -1212,9 +1251,8 @@ float process(float baseCutoffHz, float filterEnvAmount, float lfoPitchMod) {
     return filtered * ampEnv.process() * currentVelocity;
 }
 ```
-**Two Crucial Details Explained:**
-1. **Why `5.0f / 1200.0f` for Osc 2?** There are `100` cents per semitone, so `1200` cents per octave. Shifting Osc 2 by just `+5 cents` causes the two oscillators to drift gently in and out of phase, giving that massive, organic Minimoog thickness!
-2. **Why `baseCutoffHz * std::pow(2.0f, ...)` instead of adding Hertz?** Our ears hear pitch and brightness in octaves, not raw Hertz. Adding `+500 Hz` to `100 Hz` jumps more than 2 octaves, while adding `+500 Hz` to `5000 Hz` is barely audible. Multiplying by `2^(...)` sweeps up to `4` full octaves consistently regardless of where `baseCutoffHz` sits!
+- **Why `5.0f / 1200.0f`?** There are `100` cents per semitone (`1200` cents per octave). Shifting Osc 2 by `+5 cents` causes the two waveforms to drift gently in and out of phase for rich Minimoog thickness.
+- **Why `baseCutoffHz * std::pow(2.0f, ...)`?** Our ears hear brightness in octaves, not raw Hertz. Multiplying by `2^(...)` sweeps up to `4` octaves consistently regardless of where `baseCutoffHz` sits.
 
 <details>
 <summary>Complete File: <code>src/SynthVoice.hpp</code></summary>
@@ -1302,13 +1340,23 @@ private:
     float currentVelocity = 0.0f;
 };
 ```
+
 </details>
 
 ---
 
 ## Chapter 11: Polyphony & Voice Allocation (Playing Chords)
 
-One `SynthVoice` can only play one note at a time. To play chords (up to 8 notes simultaneously), our `Synthesizer` stores `std::array<SynthVoice, 8> voices;` and routes incoming keys like a receptionist assigning hotel rooms:
+One `SynthVoice` plays one note at a time. To play chords (up to 8 notes simultaneously), `Synthesizer` stores `std::array<SynthVoice, 8> voices;` and assigns incoming keys using a 3-step decision flow:
+
+```mermaid
+flowchart TD
+    In["MIDI Note On"] --> R1{"Note already playing?"}
+    R1 -->|Yes| A1["Re-trigger existing voice"]
+    R1 -->|No| R2{"Any idle voice free?"}
+    R2 -->|Yes| A2["Assign first idle voice"]
+    R2 -->|No| A3["Voice Stealing: reuse voice 0"]
+```
 
 ```cpp
 void noteOn(int midiNote, float velocity) {
@@ -1347,10 +1395,8 @@ void noteOff(int midiNote) {
 
 ## Chapter 12: Studio Effects (Saturation, Delay, Chorus)
 
-Raw synthesizer signals sound clinical and dry. Three classic effects give our synth studio polish: **Waveshaping** (analog drive), **Stereo Delay** (echo), and **Chorus** (stereo width).
-
 ### 12.1 `Waveshaper`: Tube/Diode Soft Saturation
-Real vacuum tubes and analog console preamps round off loud peaks asymmetrically (slightly different on positive vs. negative halves of the wave), adding rich harmonics:
+Real vacuum tubes and analog console preamps round off loud peaks asymmetrically (slightly different on positive vs. negative halves of the wave), adding warm harmonics:
 
 ```cpp
 // src/Waveshaper.hpp
@@ -1373,16 +1419,16 @@ private:
 ```
 
 ### 12.2 The Shared Building Block: Circular Buffers & Fractional Interpolation
-Both **Delay** and **Chorus** work by recording incoming audio into a loop of memory (a **Circular Buffer**) and reading older audio back a few milliseconds behind `writeIdx`:
+Both **Delay** and **Chorus** record incoming audio into a loop of memory (a **Circular Buffer**) and read older audio back a few milliseconds behind `writeIdx`:
 
-```
+```text
 Buffer: [ s0 | s1 | s2 | s3 | s4 | s5 | s6 | s7 ]
                ^                   ^
            readIdx              writeIdx
          (past echo)          (present audio)
 ```
 
-What if we want to read `3.4` samples in the past (for example, when an LFO sweeps a chorus delay smoothly)? Array indices must be integers (`3` or `4`), not `3.4`! So we read both `buf[i0]` (`3`) and `buf[i1]` (`4`) and blend `40%` of the way between them (**linear interpolation**):
+If we want to read `3.4` samples in the past (for example, when an LFO sweeps a chorus delay smoothly), array indices must be integers (`3` or `4`), not `3.4`. So we read both `buf[i0]` (`3`) and `buf[i1]` (`4`) and blend `40%` of the way between them (**linear interpolation**):
 
 ```cpp
 float readInterpolated(const std::vector<float>& buf, size_t writeIdx, float delaySamples) {
@@ -1396,10 +1442,9 @@ float readInterpolated(const std::vector<float>& buf, size_t writeIdx, float del
     return buf[i0] + frac * (buf[i1] - buf[i0]);    // Smooth blend!
 }
 ```
-Notice how clean and universal this 7-line helper is—once you understand `readInterpolated`, you understand **both** Delay and Chorus!
 
 ### 12.3 `StereoDelay`: Tape Echo with High-Frequency Damping
-Each ear gets a different echo time (`0.35s` Left, `0.50s` Right) for wide rhythmic bounce, and we filter the echo slightly (`dampL += 0.3f * (dL - dampL)`) before feeding it back—just like magnetic tape losing crispness with each repeat:
+Each ear gets a different echo time (`0.35s` Left, `0.50s` Right) for wide rhythmic bounce, and we filter the echo slightly before feeding it back—just like magnetic tape losing crispness with each repeat:
 
 ```cpp
 void process(float inL, float inR, float& outL, float& outR, float dryWet = 0.25f) {
@@ -1422,7 +1467,7 @@ void process(float inL, float inR, float& outL, float& outR, float dryWet = 0.25
 ```
 
 ### 12.4 `Chorus`: Modulated Delay for Lush Stereo Width
-A chorus uses a *tiny* delay (~`15 ms`) and wiggles the delay time back and forth by `±3 ms` using a slow `1 Hz` LFO. Stretching and shrinking delay time slightly bends the pitch up and down (just like the Doppler effect of a passing siren), creating the illusion of multiple synths playing in unison:
+A chorus uses a *tiny* delay (~`15 ms`) and wiggles the delay time back and forth by `±3 ms` using a slow `1 Hz` LFO, bending pitch gently like the Doppler effect to create lush stereo width:
 
 ```cpp
 void process(float in, float& outL, float& outR, float mix = 0.35f) {
@@ -1546,13 +1591,12 @@ private:
     float phase = 0.0f;
 };
 ```
+
 </details>
 
 ---
 
 ## Chapter 13: Putting It All Together & Pressing Play
-
-Now let's examine the two core functions that run the entire instrument: `Synthesizer::renderBlock()` and `main()`.
 
 ### Step 13.1: Inside `Synthesizer::renderBlock()`
 ```cpp
@@ -1583,12 +1627,9 @@ void renderBlock(float* outputBuffer, size_t numFrames) {
     }
 }
 ```
-**Why `mix * 0.35f` and `std::clamp`?**
-If 8 voices play a big chord simultaneously, summing them could reach `+8.0`. Multiplying by `0.35f` gives comfortable headroom into the `waveshaper`, and `std::clamp` acts as an emergency seatbelt so nothing ever exceeds the digital ceiling `[-1.0, +1.0]`.
+- **Why `mix * 0.35f` and `std::clamp`?** Summing 8 voices in a big chord could reach `+8.0`. Multiplying by `0.35f` leaves comfortable headroom into the `waveshaper`, and `std::clamp` acts as an emergency seatbelt at `[-1.0, +1.0]`.
 
 ### Step 13.2: Interactive Keyboard Loop in `main.cpp`
-In `main()`, we start `miniaudio`, map computer keys (`a, w, s, e, d, f, g, h, j, k`) to MIDI notes `60..72` (C4 to C5), and let you switch filter presets with `1` and `2`:
-
 ```cpp
 std::unordered_map<char, int> keyMap = {
     {'a', 60}, {'w', 61}, {'s', 62}, {'e', 63}, {'d', 64},
@@ -1609,7 +1650,9 @@ while (std::cin >> input && input != 'q') {
     }
 }
 ```
-*(Tip: Standard terminals wait for you to press **Enter** before sending characters to `std::cin`. You can even type a sequence like `adgk` and press Enter to hear an instant arpeggio! Also note: for a production multi-threaded MIDI app, push note events through a lock-free ring buffer rather than calling `noteOn` directly across threads—see Chapter 16.)*
+
+> [!TIP]
+> Standard terminals wait for **Enter** before sending characters to `std::cin`—try typing `adgk` and hitting Enter to hear an instant arpeggio! In production multi-threaded MIDI apps, push note events through a lock-free ring buffer rather than calling `noteOn` directly across threads (see Chapter 16).
 
 <details>
 <summary>Complete Files: <code>src/Synthesizer.hpp</code> &amp; <code>src/main.cpp</code></summary>
@@ -1774,13 +1817,18 @@ int main() {
     return 0;
 }
 ```
+
 </details>
+
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
 
 ---
 
+# Part V: Sound Lab, Debugging & Beyond
+
 ## Chapter 14: Practical Sound Design Experiments
 
-Once you build and run `MoogSynth`, try these three quick edits to hear how specific lines of code change the sound:
+Once you build and run `MoogSynth`, try these three quick edits to hear how specific lines of code transform the sound:
 
 ### Experiment 1: The 90s EDM "Supersaw"
 In `src/SynthVoice.hpp`, widen the detuning of `osc2` from `5` cents to `25` cents:
@@ -1798,7 +1846,7 @@ And in `SynthVoice::init()`, set resonance near maximum:
 ```cpp
 filter.setResonance(0.99f);
 ```
-**What you hear**: Even with zero oscillator signal, the tiny whisper of pink noise acts as an analog electrical spark that kicks the `MoogLadderFilter` feedback loop into singing a pure sine wave on its own!
+**What you hear**: Even with zero oscillator signal, the tiny whisper of pink noise acts as an analog electrical spark that kicks the `MoogLadderFilter` feedback loop into singing a pure sine wave on its own.
 
 ### Experiment 3: Hearing the "Zipper Noise" You Prevented
 In `src/ParameterSmoother.hpp`, bypass the exponential smoother inside `process()`:
@@ -1827,9 +1875,19 @@ Type `1`, `2`, `1`, `2` rapidly and press Enter.
 
 When you are ready to turn this standalone engine into a plugin inside **Ableton Live**, **FL Studio**, or **Logic Pro**:
 
-1. **Wrap inside JUCE**: Put `Synthesizer` inside a `juce::AudioProcessor`, calling `renderBlock()` inside `processBlock()` and feeding JUCE's `MidiBuffer` (already sample-accurate on the audio thread—no `std::this_thread::sleep_for` needed!).
+1. **Wrap inside JUCE**: Put `Synthesizer` inside a `juce::AudioProcessor`, calling `renderBlock()` inside `processBlock()` and feeding JUCE's `MidiBuffer` (already sample-accurate on the audio thread—no `std::this_thread::sleep_for` needed).
 2. **Thread-Safe MIDI Queue**: For standalone apps with separate UI and audio threads, pass MIDI events via a lock-free Single-Producer Single-Consumer (SPSC) queue rather than calling `noteOn()` directly from `main()`.
 3. **Automation with APVTS**: Bind cutoff, resonance, and ADSR knobs to `juce::AudioProcessorValueTreeState` so DAW users can draw automation curves and save presets.
 4. **Filter Oversampling ($2\times$)**: Wrap `MoogLadderFilter` in `juce::dsp::Oversampling<float>` so nonlinear `std::tanh()` harmonics at high drive never fold back across Nyquist.
 
-You now have both the conceptual understanding and complete C++ building blocks of a virtual analog synthesizer!
+---
+
+<details>
+<summary><strong>Deploying This Single <code>README.md</code> on GitHub &amp; GitHub Pages</strong></summary>
+
+1. Push this single `README.md` file to the `main` branch of a GitHub repository. GitHub renders it natively as the repository homepage—including Mermaid diagrams, collapsible code files, LaTeX math, and GFM alerts.
+2. To also publish it as a clean GitHub Pages website without any extra HTML/CSS files, open **Settings → Pages**, set **Source** to **Deploy from a branch**, choose **`main`** and **`/ (root)`**, and click **Save**. GitHub Pages automatically renders `README.md` as the site index.
+
+</details>
+
+<div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
