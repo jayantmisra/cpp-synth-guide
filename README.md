@@ -1882,12 +1882,6 @@ When you are ready to turn this standalone engine into a plugin inside **Ableton
 
 ---
 
-<details>
-<summary><strong>Deploying This Single <code>README.md</code> on GitHub &amp; GitHub Pages</strong></summary>
 
-1. Push this single `README.md` file to the `main` branch of a GitHub repository. GitHub renders it natively as the repository homepage—including Mermaid diagrams, collapsible code files, LaTeX math, and GFM alerts.
-2. To also publish it as a clean GitHub Pages website without any extra HTML/CSS files, open **Settings → Pages**, set **Source** to **Deploy from a branch**, choose **`main`** and **`/ (root)`**, and click **Save**. GitHub Pages automatically renders `README.md` as the site index.
-
-</details>
 
 <div align="right"><sub><a href="#top">↑ Back to Top</a></sub></div>
